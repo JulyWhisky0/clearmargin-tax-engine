@@ -113,7 +113,10 @@ console.log({
 ```bash
 npm install
 npm test
+npm run monitor
 ```
+
+Spotted a 2026 tax rule update or marketplace fee change? Submit a structured correction via our **[GitHub Fact Correction Form](https://github.com/JulyWhisky0/clearmargin-tax-engine/issues/new?template=fact-correction.yml)**.
 
 ---
 

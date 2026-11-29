@@ -1,3 +1,4 @@
+export * from './data/factAudit.js';
 export * from './data/federalTax2026.js';
 export * from './data/stateTaxes2026.js';
 export * from './data/platforms.js';

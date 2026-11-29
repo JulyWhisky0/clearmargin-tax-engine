@@ -1,3 +1,5 @@
+import { DEFAULT_AUDIT_DATE, type RecordAuditMeta } from './factAudit.js';
+
 /** IRS Notice 2026-10: Jan 1 – Jun 30, 2026 business standard mileage rate ($0.725/mile) */
 export const IRS_2026_MILEAGE_RATE_H1 = 0.725;
 /** IRS Announcement 2026-11: Jul 1 – Dec 31, 2026 mid-year business standard mileage rate ($0.76/mile) */
@@ -17,6 +19,7 @@ export interface GigPlatformProfile {
   slug: string;
   name: string;
   roleLabel: string;
+  seoDescription: string;
   tagline: string;
   supportsMileage: boolean;
   defaultGrossRevenue: number;
@@ -31,13 +34,16 @@ export interface GigPlatformProfile {
   tips: string[];
   rivals: string[];
   faqs: GigFaq[];
+  audit: RecordAuditMeta;
 }
 
-export const GIG_PLATFORMS: GigPlatformProfile[] = [
+const GIG_PLATFORMS_RAW: Omit<GigPlatformProfile, 'audit'>[] = [
   {
     slug: 'uber',
     name: 'Uber',
     roleLabel: 'Rideshare Driver',
+    seoDescription:
+      'Calculate 2026 Uber 1099-NEC and 1099-K taxes, split 2026 IRS mileage deductions ($0.725/mi H1 and $0.76/mi H2), and real net hourly pay.',
     tagline:
       'Calculate 2026 Uber 1099-NEC & 1099-K self-employment taxes, split 2026 IRS mileage deductions ($0.725/mi Jan–Jun & $0.76/mi Jul–Dec), quarterly payments, and net hourly take-home pay.',
     supportsMileage: true,
@@ -87,6 +93,8 @@ export const GIG_PLATFORMS: GigPlatformProfile[] = [
     slug: 'doordash',
     name: 'DoorDash',
     roleLabel: 'Delivery Dasher',
+    seoDescription:
+      'Estimate 2026 DoorDash 1099-NEC taxes, split 2026 IRS mileage savings ($0.725/mi H1 and $0.76/mi H2), quarterly payments, and hourly net pay.',
     tagline:
       'Estimate 2026 DoorDash 1099-NEC taxes, split 2026 IRS mileage savings ($0.725/mi Jan–Jun & $0.76/mi Jul–Dec), quarterly IRS installments, and true after-tax hourly earnings.',
     supportsMileage: true,
@@ -119,8 +127,8 @@ export const GIG_PLATFORMS: GigPlatformProfile[] = [
         a: 'Yes. All cashless base pay, peak pay, and customer tips paid through DoorDash are totaled on your Form 1099-NEC and are subject to both 15.3% self-employment tax and regular income tax after Schedule C deductions.',
       },
       {
-        q: 'What happens if I earned under $600 on DoorDash in 2026?',
-        a: 'Even if DoorDash does not issue a Form 1099-NEC below reporting thresholds, the IRS requires reporting all self-employment income whenever net Schedule C profit across all gig work reaches $400 or more.',
+        q: 'What happens if I earned under the $2,000 Form 1099-NEC threshold on DoorDash in 2026?',
+        a: 'Under P.L. 119-21, the federal Form 1099-NEC reporting threshold rose from $600 to $2,000 starting in Tax Year 2026 (though some states still enforce lower reporting thresholds). Even if you do not receive a 1099-NEC, you must report all self-employment income on Schedule C and file Schedule SE whenever net self-employment earnings (92.35% of net profit) reach $400 (~$433 net profit).',
       },
       {
         q: 'Can Dashers deduct insulated hot bags and phone plans?',
@@ -136,6 +144,8 @@ export const GIG_PLATFORMS: GigPlatformProfile[] = [
     slug: 'instacart',
     name: 'Instacart',
     roleLabel: 'Full-Service Shopper',
+    seoDescription:
+      'Calculate 2026 Instacart Shopper 1099-NEC taxes, split 2026 IRS mileage deductions ($0.725/mi H1 and $0.76/mi H2), and net hourly take-home.',
     tagline:
       'Calculate 2026 Instacart Shopper 1099-NEC taxes, split 2026 IRS delivery mileage deductions ($0.725/mi Jan–Jun & $0.76/mi Jul–Dec), equipment write-offs, and net hourly pay.',
     supportsMileage: true,
@@ -185,6 +195,8 @@ export const GIG_PLATFORMS: GigPlatformProfile[] = [
     slug: 'amazon-flex',
     name: 'Amazon Flex',
     roleLabel: 'Parcel Delivery Partner',
+    seoDescription:
+      'Calculate 2026 Amazon Flex 1099-NEC taxes, split 2026 IRS mileage deductions ($0.725/mi H1 and $0.76/mi H2), quarterly taxes, and hourly net.',
     tagline:
       'Calculate 2026 Amazon Flex 1099-NEC taxes, split 2026 IRS block mileage deductions ($0.725/mi Jan–Jun & $0.76/mi Jul–Dec), quarterly IRS estimates, and real after-tax hourly pay.',
     supportsMileage: true,
@@ -225,6 +237,10 @@ export const GIG_PLATFORMS: GigPlatformProfile[] = [
         a: 'Yes. Amazon combines base block pay and customer tips from Fresh/Whole Foods routes into one Form 1099-NEC total.',
       },
       {
+        q: 'When does Amazon Flex issue Form 1099-NEC in 2026?',
+        a: 'Under P.L. 119-21, the federal Form 1099-NEC threshold is $2,000 starting in Tax Year 2026 (though certain states require reporting at $600 or lower). Even without a 1099-NEC, net SE earnings (92.35% of profit) of $400+ trigger Schedule SE—and claiming 2026 IRS mileage ($0.725/mi Jan–Jun & $0.76/mi Jul–Dec) often offsets a large share of block pay.',
+      },
+      {
         q: 'Can I deduct car repairs and gas if I claim the 2026 IRS standard mileage rate?',
         a: 'No. The 2026 standard mileage rate ($0.725/mi Jan–Jun and $0.76/mi Jul–Dec) replaces actual fuel, oil changes, tires, repairs, registration, and vehicle depreciation. You can still deduct tolls, parking, sorting gear, and your business phone share separately.',
       },
@@ -234,6 +250,8 @@ export const GIG_PLATFORMS: GigPlatformProfile[] = [
     slug: 'lyft',
     name: 'Lyft',
     roleLabel: 'Rideshare Driver',
+    seoDescription:
+      'Estimate 2026 Lyft 1099-NEC and 1099-K taxes, split 2026 IRS mileage deductions ($0.725/mi H1 and $0.76/mi H2), quarterly bills, and hourly net.',
     tagline:
       'Estimate 2026 Lyft 1099-NEC & 1099-K self-employment taxes, split 2026 IRS mileage deductions ($0.725/mi Jan–Jun & $0.76/mi Jul–Dec), and real net take-home pay per hour.',
     supportsMileage: true,
@@ -266,8 +284,8 @@ export const GIG_PLATFORMS: GigPlatformProfile[] = [
         a: 'Form 1099-K reports gross passenger payments processed before Lyft deducts its platform fee, service fee, and third-party pass-through fees. You report that gross figure on Schedule C and deduct all Lyft fees shown on your Lyft Annual Summary so you are taxed only on net driver earnings.',
       },
       {
-        q: 'Are Lyft Express Pay $0.85 cashout fees tax deductible?',
-        a: 'Yes. Instant payout fees and Lyft Direct bank charges incurred to receive your earnings are deductible business banking fees on Schedule C.',
+        q: 'Are Lyft Express Pay $1.75 cashout fees tax deductible?',
+        a: 'Yes. Instant payout fees ($1.75 per Express Pay transfer) and Lyft Direct bank charges incurred to receive your earnings are deductible business banking fees on Schedule C.',
       },
       {
         q: 'How do multi-app drivers handle Uber and Lyft mileage?',
@@ -283,8 +301,10 @@ export const GIG_PLATFORMS: GigPlatformProfile[] = [
     slug: 'youtube',
     name: 'YouTube',
     roleLabel: 'Video Creator & Partner',
+    seoDescription:
+      'Calculate 2026 YouTube AdSense 1099-MISC and sponsor 1099-NEC taxes, camera gear and studio write-offs, quarterly IRS estimates, and net hourly pay.',
     tagline:
-      'Calculate 2026 YouTube AdSense & sponsorship 1099-NEC taxes, gear & studio Schedule C write-offs, quarterly IRS estimates, and net hourly pay.',
+      'Calculate 2026 YouTube AdSense (Form 1099-MISC) & sponsorship (Form 1099-NEC) taxes, gear & studio Schedule C write-offs, quarterly IRS estimates, and net hourly pay.',
     supportsMileage: false,
     defaultGrossRevenue: 75000,
     defaultMiles: 0,
@@ -292,27 +312,27 @@ export const GIG_PLATFORMS: GigPlatformProfile[] = [
     defaultHoursPerWeek: 35,
     defaultPlatformFeePct: 0,
     defaultStateSlug: 'california',
-    taxFormLabel: 'Form 1099-NEC (Google AdSense)',
+    taxFormLabel: 'Form 1099-MISC (AdSense) & 1099-NEC (Sponsors)',
     platformFeeNote:
-      'Google AdSense issues Form 1099-NEC for your net creator payout (already reflecting your 55% long-form or 45% Shorts share), and brand sponsorships pay 100% directly—keep Platform Cut at 0%.',
+      'Google AdSense for YouTube issues Form 1099-MISC (Box 2: Royalties) at $10+ for your net creator payout (already reflecting your 55% long-form or 45% Shorts share), while brand sponsorships and direct contractor deals issue Form 1099-NEC at $2,000+ in 2026—keep Platform Cut at 0%.',
     commonDeductions: [
       'Cameras, lenses, microphones, lighting rigs, and editing workstations (Section 179)',
       'Editing suites, music licensing, thumbnail tools, and cloud backup (Adobe, Epidemic Sound)',
-      'Contract video editors, thumbnail designers, and scriptwriters (issue 1099-NEC if >= $600)',
+      'Contract video editors, thumbnail designers, and scriptwriters (issue Form 1099-NEC if >= $2,000 in 2026)',
       'Dedicated home studio office deduction (simplified $5/sq ft or actual space %)',
       'Set props, review gear, software licenses, and production travel strictly for filming',
       'Business LLC fees, trademark/copyright costs, liability insurance, and CPA bookkeeping',
     ],
     tips: [
-      'Combine AdSense 1099-NEC payouts, brand sponsorship deals, affiliate commissions, and merch revenue into your Schedule C gross receipts before calculating quarterly taxes.',
+      'Combine AdSense Form 1099-MISC (Box 2) payouts, brand sponsorship 1099-NEC deals, affiliate commissions, and merch revenue into your Schedule C gross receipts before calculating quarterly taxes.',
       'Remember that free review products sent by sponsors under a deliverable contract count as taxable barter income at fair market value—unless fully consumed as a business prop.',
       'Once annual net creator profit passes roughly $75,000–$90,000, ask a CPA whether electing S-Corp status makes sense to reduce 15.3% self-employment tax.',
     ],
     rivals: ['onlyfans', 'uber', 'doordash'],
     faqs: [
       {
-        q: 'Does YouTube withhold taxes from AdSense payouts for US creators?',
-        a: 'Normally no, provided you submitted an accurate Form W-9 in AdSense. Google reports your full net payouts on Form 1099-NEC, leaving you responsible for quarterly Form 1040-ES self-employment and income tax payments.',
+        q: 'Does YouTube withhold taxes or send a 1099-MISC or 1099-NEC to US creators?',
+        a: 'Normally no tax is withheld once you submit a valid Form W-9 in AdSense. Google AdSense for YouTube reports net creator royalties of $10+ on Form 1099-MISC (Box 2: Royalties), whereas brand sponsors and agencies issue Form 1099-NEC at $2,000+ starting in 2026. Both flow onto Schedule C for quarterly Form 1040-ES taxes.',
       },
       {
         q: 'Can YouTubers write off cameras, PCs, and microphones immediately?',
@@ -332,6 +352,8 @@ export const GIG_PLATFORMS: GigPlatformProfile[] = [
     slug: 'onlyfans',
     name: 'OnlyFans',
     roleLabel: 'Digital Subscription Creator',
+    seoDescription:
+      'Calculate 2026 OnlyFans 1099-NEC taxes after the 20% creator fee, studio and gear Schedule C deductions, and quarterly IRS tax set-asides.',
     tagline:
       'Calculate 2026 OnlyFans 1099-NEC self-employment taxes after OnlyFans’ 20% creator cut, studio & gear deductions, and quarterly IRS set-asides.',
     supportsMileage: false,
@@ -343,7 +365,7 @@ export const GIG_PLATFORMS: GigPlatformProfile[] = [
     defaultStateSlug: 'florida',
     taxFormLabel: 'Form 1099-NEC',
     platformFeeNote:
-      'OnlyFans takes a flat 20% commission on gross subscriptions, PPV messages, and tips. Enter your gross sales with Platform Cut at 20%—or if entering your net Form 1099-NEC payout, set Platform Cut to 0%.',
+      'Fenix Internet LLC (OnlyFans) takes a flat 20% commission on gross subscriptions, PPV messages, and tips AND reports 100% gross fan earnings in Form 1099-NEC Box 1. Keep Platform Cut at 20% when entering Box 1 gross (set 0% only if entering net payouts already reduced by fees).',
     commonDeductions: [
       'Cameras, ring/key lighting, tripods, backdrops, and dedicated creator smartphone',
       'Dedicated home studio room used exclusively for filming and content editing',
@@ -361,7 +383,7 @@ export const GIG_PLATFORMS: GigPlatformProfile[] = [
     faqs: [
       {
         q: 'Does OnlyFans report gross subscriber sales or the 80% net payout on Form 1099-NEC?',
-        a: 'Fenix International (OnlyFans) typically reports the creator’s net 80% earnings paid out on Form 1099-NEC. If you enter your net 1099-NEC total in this calculator, set Platform Cut to 0%; if you enter gross fan spending from your dashboard, keep Platform Cut at 20%.',
+        a: 'Fenix Internet LLC (OnlyFans) reports 100% of gross fan spending (subscriptions, tips, and PPV messages before the 20% creator fee) in Form 1099-NEC Box 1. Keep Platform Cut at 20% when entering your Box 1 gross total so the 20% platform commission is deducted on Schedule C; only set Platform Cut to 0% if entering your net 80% payouts directly.',
       },
       {
         q: 'What expenses can OnlyFans creators legally deduct on Schedule C?',
@@ -378,6 +400,28 @@ export const GIG_PLATFORMS: GigPlatformProfile[] = [
     ],
   },
 ];
+
+export const GIG_PLATFORMS: GigPlatformProfile[] = GIG_PLATFORMS_RAW.map((p) => ({
+  ...p,
+  audit: {
+    lastVerified: DEFAULT_AUDIT_DATE,
+    reviewCadenceDays: 60,
+    volatility: 'medium',
+    monitorStrategy: p.slug === 'doordash' ? 'rss-and-search' : 'http-liveness',
+    ...(p.supportsMileage
+      ? {
+          scheduledEvents: [
+            {
+              date: '2026-12-15',
+              summary:
+                'IRS 2027 Standard Mileage Rate Notice expected; update mileage constants and enable 2027 mode',
+              severity: 'critical' as const,
+            },
+          ],
+        }
+      : {}),
+  },
+}));
 
 export const GIG_PLATFORM_MAP: Record<string, GigPlatformProfile> = Object.fromEntries(
   GIG_PLATFORMS.map((p) => [p.slug, p])

@@ -1,0 +1,68 @@
+name: Publish GitHub Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag name to publish (e.g. v1.1.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - run: npm install
+      - run: npm test
+
+      - name: Extract changelog notes
+        id: notes
+        env:
+          TAG_NAME: ${{ inputs.tag || github.ref_name }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const tag = process.env.TAG_NAME;
+            if (!fs.existsSync("CHANGELOG.md")) process.exit(0);
+            const md = fs.readFileSync("CHANGELOG.md", "utf8");
+            const esc = tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const re = new RegExp(`^## \\[${esc}\\][^\\n]*\\n([\\s\\S]*?)(?=^## \\[|(?![\\s\\S]))`, "m");
+            const m = md.match(re);
+            if (m && m[1].trim()) {
+              fs.writeFileSync("release-notes.md", m[1].trim() + "\n");
+            }
+          '
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ inputs.tag || github.ref_name }}
+        run: |
+          TITLE="${TAG_NAME} — 2026 Statutory Tax, Platform Fee & Monitor Release"
+          if [ -s release-notes.md ]; then
+            if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+              gh release edit "$TAG_NAME" --title "$TITLE" --notes-file release-notes.md --latest
+            else
+              gh release create "$TAG_NAME" --title "$TITLE" --notes-file release-notes.md --latest
+            fi
+          else
+            if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+              gh release edit "$TAG_NAME" --title "$TITLE" --latest
+            else
+              gh release create "$TAG_NAME" --title "$TITLE" --generate-notes --latest
+            fi
+          fi

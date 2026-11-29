@@ -1,0 +1,53 @@
+name: Report Tax or Fee Fact Correction
+description: Report a changed 2026/2027 IRS threshold, state tax bracket, or platform fee schedule on ClearMargin.
+title: "[Fact Correction] "
+labels: ["fact-correction", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping keep ClearMargin accurate. Please share the page URL and an official primary source link so we can verify and deploy a patch quickly.
+  - type: input
+    id: page
+    attributes:
+      label: Calculator Page URL
+      placeholder: https://clearmargincalc.com/calculators/platform-fees/airbnb/
+    validations:
+      required: true
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      options:
+        - Platform Fee / Processing Rate
+        - US State Income Tax / Local Tax
+        - Federal Tax / IRS Rule / Mileage
+        - Gig Economy / 1099 Threshold
+        - Broken Official Source Link
+        - Formula / Calculation Bug
+    validations:
+      required: true
+  - type: input
+    id: verified
+    attributes:
+      label: Currently Shown Verified Date
+      placeholder: 2026-11-29
+  - type: textarea
+    id: details
+    attributes:
+      label: What changed?
+      description: Share the current value shown vs. the updated official rate, effective date, or threshold.
+      placeholder: |
+        - Current value shown:
+        - New official value:
+        - Effective date:
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Official Primary Source URL
+      description: Link to an official .gov page or official platform pricing/help article.
+      placeholder: https://...
+    validations:
+      required: true

@@ -74,11 +74,20 @@ export function computeBracketTax(
   return { tax, marginalRate };
 }
 
+export const FEDERAL_TAXABLE_PIGGYBACK_STATES = new Set([
+  'colorado',
+  'idaho',
+  'iowa',
+  'north-dakota',
+]);
+
 export function computeStateTax2026(
   agi: number,
   state: StateTaxProfile,
   filingStatus: FilingStatus,
-  federalTaxableIncome: number
+  federalTaxableIncome: number,
+  federalIncomeTax = 0,
+  preQbiTaxableIncome = federalTaxableIncome
 ): { stateTaxableIncome: number; stateIncomeTax: number; stateMarginalRate: number } {
   const cleanAgi = clampNonNeg(agi);
   if (cleanAgi <= 0 || state.taxType === 'none' || state.bracketsSingle.length === 0) {
@@ -86,39 +95,150 @@ export function computeStateTax2026(
   }
 
   // Approximate MFJ double standard deduction & bracket width smoothly for states aligned to federal/joint brackets
-  const deductionMultiplier = filingStatus === 'mfj' ? 2 : filingStatus === 'hoh' ? 1.5 : 1;
-  const bracketMultiplier = filingStatus === 'mfj' ? 2 : filingStatus === 'hoh' ? 1.35 : 1;
+  const deductionMultiplier =
+    state.slug === 'georgia' && filingStatus === 'hoh'
+      ? 1
+      : filingStatus === 'mfj'
+        ? 2
+        : filingStatus === 'hoh'
+          ? 1.5
+          : 1;
 
-  let deduction = state.standardDeductionSingle * deductionMultiplier;
+  // Keep DC and DE brackets un-scaled for MFJ/HoH since their bracket thresholds do not double
+  const bracketMultiplier =
+    state.slug === 'district-of-columbia' || state.slug === 'delaware'
+      ? 1
+      : filingStatus === 'mfj'
+        ? 2
+        : filingStatus === 'hoh'
+          ? 1.35
+          : 1;
 
-  // States that piggyback directly on Federal Taxable Income (CO, ID, MT, ND, SC, IA) already reflect QBI & federal standard deduction
-  const federalTaxablePiggyback = new Set(['colorado', 'iowa', 'montana', 'north-dakota', 'south-carolina']);
-  if (federalTaxablePiggyback.has(state.slug)) {
+  // States that piggyback directly on Federal Taxable Income (CO, ID, IA, ND) already reflect QBI & federal standard deduction
+  if (FEDERAL_TAXABLE_PIGGYBACK_STATES.has(state.slug)) {
+    // Colorado HB 25B-1001 requires adding back QBI deduction above $500k Single / $1M MFJ AGI
+    const piggybackBase =
+      state.slug === 'colorado' &&
+      cleanAgi > (filingStatus === 'mfj' ? 1000000 : 500000)
+        ? preQbiTaxableIncome
+        : federalTaxableIncome;
+
     const scaledBrackets = state.bracketsSingle.map((b) => ({
       upTo: b.upTo === null ? null : Math.round(b.upTo * bracketMultiplier),
       rate: b.rate,
     }));
-    const res = computeBracketTax(federalTaxableIncome, scaledBrackets);
+    const res = computeBracketTax(piggybackBase, scaledBrackets);
     return {
-      stateTaxableIncome: federalTaxableIncome,
+      stateTaxableIncome: piggybackBase,
       stateIncomeTax: res.tax,
-      stateMarginalRate: res.marginalRate,
+      stateMarginalRate: res.tax > 0 ? res.marginalRate : 0,
     };
   }
 
+  let deduction = state.standardDeductionSingle * deductionMultiplier;
+
+  if (state.slug === 'alabama') {
+    const singleSd =
+      cleanAgi < 26000
+        ? 3000
+        : cleanAgi >= 35500
+          ? 2500
+          : 3000 - ((cleanAgi - 26000) / (35500 - 26000)) * 500;
+    const alPersonalExemption = filingStatus === 'single' ? 1500 : 3000;
+    deduction = singleSd * deductionMultiplier + alPersonalExemption + clampNonNeg(federalIncomeTax);
+  } else if (state.slug === 'kansas') {
+    const ksSd = filingStatus === 'mfj' ? 8240 : filingStatus === 'hoh' ? 6180 : 3605;
+    const ksPersonalExemption = filingStatus === 'mfj' ? 18320 : 9160;
+    deduction = ksSd + ksPersonalExemption;
+  } else if (state.slug === 'illinois') {
+    if (cleanAgi > (filingStatus === 'mfj' ? 500000 : 250000)) {
+      deduction = 0;
+    }
+  } else if (state.slug === 'maine') {
+    const meSd = filingStatus === 'mfj' ? 31400 : filingStatus === 'hoh' ? 23550 : 15700;
+    const mePersonalExemption = filingStatus === 'mfj' ? 10600 : 5300;
+    deduction = meSd + mePersonalExemption;
+  } else if (state.slug === 'mississippi') {
+    const msPersonalExemption = filingStatus === 'mfj' ? 12000 : 6000;
+    deduction += msPersonalExemption;
+  } else if (state.slug === 'ohio') {
+    const ohPerPersonEx =
+      cleanAgi <= 40000 ? 2400 : cleanAgi <= 80000 ? 2150 : cleanAgi <= 500000 ? 1900 : 0;
+    deduction = ohPerPersonEx * (filingStatus === 'mfj' ? 2 : 1);
+  } else if (state.slug === 'south-carolina') {
+    // South Carolina Act 110 (TY 2026): decoupled from FTI, starts from AGI with SCIAD phaseout
+    const sciadCfg =
+      filingStatus === 'mfj'
+        ? { max: 30000, start: 80000, end: 190000 }
+        : filingStatus === 'hoh'
+          ? { max: 22500, start: 60000, end: 142500 }
+          : { max: 15000, start: 40000, end: 95000 };
+    const sciadFactor =
+      cleanAgi <= sciadCfg.start
+        ? 1
+        : cleanAgi >= sciadCfg.end
+          ? 0
+          : 1 - (cleanAgi - sciadCfg.start) / (sciadCfg.end - sciadCfg.start);
+    deduction = sciadCfg.max * sciadFactor;
+  }
+
   const stateTaxableIncome = Math.max(0, cleanAgi - deduction);
-  const scaledBrackets = state.bracketsSingle.map((b) => ({
-    upTo: b.upTo === null ? null : Math.round(b.upTo * bracketMultiplier),
-    rate: b.rate,
-  }));
+
+  let activeBrackets = state.bracketsSingle;
+  if (state.slug === 'arkansas' && stateTaxableIncome > 94700) {
+    activeBrackets = [
+      { upTo: 4700, rate: 0.02 },
+      { upTo: null, rate: 0.037 },
+    ];
+  }
+
+  if (state.slug === 'california') {
+    // Keep CA's 1% mental/behavioral health surtax threshold un-doubled at $1,000,000 for MFJ/HoH
+    const caBaseBrackets = state.bracketsSingle
+      .filter((b) => b.rate < 0.13)
+      .map((b) =>
+        b.upTo === 1000000
+          ? { upTo: null, rate: b.rate }
+          : {
+              upTo: b.upTo === null ? null : Math.round(b.upTo * bracketMultiplier),
+              rate: b.rate,
+            }
+      );
+    const baseRes = computeBracketTax(stateTaxableIncome, caBaseBrackets);
+    const mhsaSurtax = Math.max(0, stateTaxableIncome - 1000000) * 0.01;
+    const finalCaTax = baseRes.tax + mhsaSurtax;
+    const caMarginal =
+      finalCaTax > 0 ? baseRes.marginalRate + (stateTaxableIncome > 1000000 ? 0.01 : 0) : 0;
+    return {
+      stateTaxableIncome,
+      stateIncomeTax: finalCaTax,
+      stateMarginalRate: caMarginal,
+    };
+  }
+
+  const scaledBrackets = activeBrackets.map((b) => {
+    if (b.upTo === null) return { upTo: null, rate: b.rate };
+    if (state.slug === 'massachusetts' && b.upTo === 1107750) {
+      return { upTo: 1107750, rate: b.rate };
+    }
+    if (state.slug === 'maine' && b.upTo === 1000000 && filingStatus === 'mfj') {
+      return { upTo: 1500000, rate: b.rate };
+    }
+    return {
+      upTo: Math.round(b.upTo * bracketMultiplier),
+      rate: b.rate,
+    };
+  });
 
   const res = computeBracketTax(stateTaxableIncome, scaledBrackets);
 
-  // Utah taxpayer tax credit offsets ~6% of standard deduction/exemptions
+  // Utah taxpayer tax credit offsets 6% of federal standard deduction with 2026 phaseouts
   let finalStateTax = res.tax;
   if (state.slug === 'utah') {
-    const baseCredit = (filingStatus === 'mfj' ? 32200 : 16100) * 0.06;
-    const creditPhaseout = Math.max(0, cleanAgi - (filingStatus === 'mfj' ? 35500 : 17750)) * 0.013;
+    const baseCredit = FEDERAL_STANDARD_DEDUCTION_2026[filingStatus] * 0.06;
+    const phaseoutThreshold =
+      filingStatus === 'mfj' ? 37392 : filingStatus === 'hoh' ? 28045 : 18696;
+    const creditPhaseout = Math.max(0, cleanAgi - phaseoutThreshold) * 0.013;
     const credit = Math.max(0, baseCredit - creditPhaseout);
     finalStateTax = Math.max(0, res.tax - credit);
   }
@@ -168,9 +288,9 @@ export function calculateFederalAndState1099(input: Calc1099Input): Calc1099Resu
     };
   }
 
-  // Self-employment tax only applies once net earnings reach $400
-  const seTaxableEarnings =
-    netProfit >= 400 ? netProfit * SE_TAX_CONSTANTS_2026.netEarningsFactor : 0;
+  // Self-employment tax only applies once net SE earnings (92.35% of profit) reach $400
+  const candidateSeBase = netProfit * SE_TAX_CONSTANTS_2026.netEarningsFactor;
+  const seTaxableEarnings = candidateSeBase >= 400 ? candidateSeBase : 0;
 
   const remainingSsCap = Math.max(
     0,
@@ -196,9 +316,12 @@ export function calculateFederalAndState1099(input: Calc1099Input): Calc1099Resu
   const federalStandardDeduction = FEDERAL_STANDARD_DEDUCTION_2026[status];
   const preQbiTaxable = Math.max(0, agi - federalStandardDeduction);
 
-  // Section 199A QBI deduction: 20% of lesser of qualified business income or taxable income before QBI
+  // Section 199A QBI deduction (OBBBA P.L. 119-21 §199A(i)):
+  // 20% of lesser of qualified business income or pre-QBI taxable income, with $400 minimum if active QBI >= $1,000
   const qbiDeduction = input.applyQbiDeduction
-    ? Math.max(0, Math.min(agi, preQbiTaxable) * 0.2)
+    ? agi >= 1000
+      ? Math.min(preQbiTaxable, Math.max(400, Math.min(agi, preQbiTaxable) * 0.2))
+      : Math.max(0, Math.min(agi, preQbiTaxable) * 0.2)
     : 0;
 
   const federalTaxableIncome = Math.max(0, preQbiTaxable - qbiDeduction);
@@ -211,7 +334,9 @@ export function calculateFederalAndState1099(input: Calc1099Input): Calc1099Resu
     agi,
     state,
     status,
-    federalTaxableIncome
+    federalTaxableIncome,
+    fedRes.tax,
+    preQbiTaxable
   );
 
   const totalTax = totalSeTax + fedRes.tax + stateRes.stateIncomeTax;
@@ -400,6 +525,8 @@ export function compareW2Vs1099(input: W2Vs1099Input): W2Vs1099Result {
     w2Salary,
     state,
     status,
+    w2FedTaxable,
+    w2FedIncome,
     w2FedTaxable
   ).stateIncomeTax;
 

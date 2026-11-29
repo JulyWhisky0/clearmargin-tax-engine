@@ -1,3 +1,5 @@
+export { FEDERAL_TAX_AUDIT_2026 } from './factAudit.js';
+
 export type FilingStatus = 'single' | 'mfj' | 'hoh';
 
 export interface TaxBracket {

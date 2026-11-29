@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import {
+  FEDERAL_TAX_AUDIT_2026,
+  NEWS_WATCH_FEEDS,
   STATE_TAXES_2026,
   STATE_TAX_MAP,
   PLATFORMS,
@@ -11,6 +13,8 @@ import {
   IRS_SOURCES_2026,
   PLATFORM_FEE_SOURCES,
   GIG_SOURCES,
+  ADDITIONAL_SOURCES,
+  FEDERAL_TAXABLE_PIGGYBACK_STATES,
   calculateFederalAndState1099,
   calculateRequiredHourlyRate,
   compareW2Vs1099,
@@ -32,10 +36,19 @@ assert.equal(IRS_2026_MILEAGE_RATE, 0.76, 'Expected active H2 2026 IRS business 
 
 for (const p of PLATFORMS) {
   assert.ok(PLATFORM_FEE_SOURCES[p.slug]?.url, `Missing official fee source URL for platform "${p.slug}"`);
+  assert.match(p.audit.lastVerified, /^\d{4}-\d{2}-\d{2}$/, `Invalid audit date on platform "${p.slug}"`);
+  assert.ok(p.audit.reviewCadenceDays > 0, `Invalid reviewCadenceDays on platform "${p.slug}"`);
 }
 for (const g of GIG_PLATFORMS) {
   assert.ok(GIG_SOURCES[g.slug]?.url, `Missing official reference URL for gig platform "${g.slug}"`);
+  assert.match(g.audit.lastVerified, /^\d{4}-\d{2}-\d{2}$/, `Invalid audit date on gig "${g.slug}"`);
 }
+for (const s of STATE_TAXES_2026) {
+  assert.match(s.audit.lastVerified, /^\d{4}-\d{2}-\d{2}$/, `Invalid audit date on state "${s.slug}"`);
+}
+assert.match(FEDERAL_TAX_AUDIT_2026.lastVerified, /^\d{4}-\d{2}-\d{2}$/);
+assert.ok(NEWS_WATCH_FEEDS.length >= 4, 'Expected at least 4 news watch feeds');
+assert.ok(ADDITIONAL_SOURCES.wise?.url, 'Expected ADDITIONAL_SOURCES.wise');
 assert.ok(IRS_SOURCES_2026.scheduleSE.url.includes('irs.gov'));
 
 // 2. Zero income edge case
@@ -214,6 +227,47 @@ const onlyfansRes = calculateGigTax({
 assert.equal(onlyfansRes.platformFee, 20000);
 assert.equal(onlyfansRes.netProfit, 70000);
 assert.ok(onlyfansRes.totalTax > 0 && onlyfansRes.netTakeHome > 0);
+
+// 9. 2026 OBBBA & Schedule SE boundary + state conformity + platform updates
+const seBelow = calculateFederalAndState1099({
+  grossRevenue: 410,
+  businessExpenses: 0,
+  stateSlug: 'texas',
+  filingStatus: 'single',
+  applyQbiDeduction: true,
+});
+assert.equal(seBelow.seTaxableEarnings, 0);
+assert.equal(seBelow.totalSeTax, 0);
+
+const seAbove = calculateFederalAndState1099({
+  grossRevenue: 440,
+  businessExpenses: 0,
+  stateSlug: 'texas',
+  filingStatus: 'single',
+  applyQbiDeduction: true,
+});
+assert.ok(seAbove.seTaxableEarnings >= 400 && seAbove.totalSeTax > 0);
+
+const qbiMinRes = calculateFederalAndState1099({
+  grossRevenue: 18500,
+  businessExpenses: 0,
+  stateSlug: 'texas',
+  filingStatus: 'single',
+  applyQbiDeduction: true,
+});
+assert.equal(qbiMinRes.qbiDeduction, 400);
+
+assert.deepEqual([...FEDERAL_TAXABLE_PIGGYBACK_STATES].sort(), ['colorado', 'idaho', 'iowa', 'north-dakota']);
+assert.equal(STATE_TAX_MAP['georgia'].topRate, 0.0499);
+assert.equal(STATE_TAX_MAP['south-carolina'].topRate, 0.0521);
+
+const steam = PLATFORMS.find((p) => p.slug === 'steam');
+const steamMarketSolved = solveRequiredListingPrice(steam, 100, { tierId: 'steam-market-15' });
+assert.ok(steamMarketSolved.requiredSalePrice >= 115.0 && steamMarketSolved.requiredSalePrice <= 115.02);
+
+const depop = PLATFORMS.find((p) => p.slug === 'depop');
+const depopBoost = calculatePlatformFees(depop, { salePrice: 100, addonIds: ['depop-boosted'] });
+assert.equal(depopBoost.addonFees, 12);
 
 console.log(
   `ALL CHECKS PASSED: ${STATE_TAXES_2026.length} jurisdictions, ${PLATFORMS.length} platforms, ${GIG_PLATFORMS.length} gig verticals, reverse-pricing & 2026 IRS math verified!`
