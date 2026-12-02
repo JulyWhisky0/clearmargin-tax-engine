@@ -410,7 +410,7 @@ export const GIG_PLATFORMS: GigPlatformProfile[] = GIG_PLATFORMS_RAW.map((p) => 
     lastVerified: DEFAULT_AUDIT_DATE,
     reviewCadenceDays: 60,
     volatility: 'medium',
-    monitorStrategy: p.slug === 'doordash' ? 'rss-and-search' : 'http-liveness',
+    monitorStrategy: p.slug === 'doordash' || p.slug === 'amazon-flex' ? 'rss-and-search' : 'http-liveness',
     ...(p.supportsMileage
       ? {
           scheduledEvents: [

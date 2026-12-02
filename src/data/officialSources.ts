@@ -301,7 +301,12 @@ export const GIG_SOURCES: Record<string, OfficialSource> = {
     label: 'Amazon Flex Delivery Partner FAQ',
     url: 'https://flex.amazon.com/support/faq',
     authority: 'Amazon Flex',
-    audit: LIVENESS_ONLY('medium', 60),
+    audit: {
+      lastVerified: DEFAULT_AUDIT_DATE,
+      reviewCadenceDays: 60,
+      volatility: 'medium',
+      monitorStrategy: 'rss-and-search',
+    },
   },
   lyft: {
     label: 'Lyft Driver Tax Information',
