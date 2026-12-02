@@ -1,16 +1,13 @@
 import { DEFAULT_AUDIT_DATE, type RecordAuditMeta } from './factAudit.js';
-import type { TaxBracket } from './federalTax2026.js';
+import {
+  STATE_TAX_RATES_2026,
+  type StateTaxMathProfile,
+  type StateTaxType,
+} from './stateTaxRates2026.js';
 
-export type StateTaxType = 'none' | 'flat' | 'progressive';
+export type { StateTaxType };
 
-export interface StateTaxProfile {
-  slug: string;
-  name: string;
-  abbr: string;
-  taxType: StateTaxType;
-  topRate: number;
-  standardDeductionSingle: number;
-  bracketsSingle: TaxBracket[];
+export interface StateTaxProfile extends StateTaxMathProfile {
   localTaxNote: string;
   summary: string;
   neighbors: string[];
@@ -36,813 +33,289 @@ const DEFAULT_STATE_AUDIT_2026: RecordAuditMeta = {
   monitorStrategy: 'rss-and-search',
 };
 
-const STATE_TAXES_2026_RAW: Omit<StateTaxProfile, 'audit'>[] = [
-  {
-    slug: 'alabama',
-    name: 'Alabama',
-    abbr: 'AL',
-    taxType: 'progressive',
-    topRate: 0.05,
-    standardDeductionSingle: 3000,
-    bracketsSingle: [
-      { upTo: 500, rate: 0.02 },
-      { upTo: 3000, rate: 0.04 },
-      { upTo: null, rate: 0.05 },
-    ],
+interface StateEditorialMeta {
+  localTaxNote: string;
+  summary: string;
+  neighbors: string[];
+}
+
+const STATE_EDITORIAL_2026: Record<string, StateEditorialMeta> = {
+  alabama: {
     localTaxNote: 'Some Alabama municipalities (such as Birmingham and Bessemer) levy a 1% occupational tax on earned income.',
     summary: 'Alabama reaches its 5% top marginal rate quickly at $3,000 of taxable income, though it pairs a sliding standard deduction ($3,000 down to $2,500) and $1,500 single personal exemption with a full deduction for federal income tax paid.',
     neighbors: ['florida', 'georgia', 'tennessee', 'mississippi'],
   },
-  {
-    slug: 'alaska',
-    name: 'Alaska',
-    abbr: 'AK',
-    taxType: 'none',
-    topRate: 0,
-    standardDeductionSingle: 0,
-    bracketsSingle: [],
+  alaska: {
     localTaxNote: 'No state or municipal individual income tax on 1099 freelance earnings.',
     summary: 'Alaska levies zero state individual income tax on sole proprietors, freelancers, and LLC pass-through earnings.',
     neighbors: ['washington', 'wyoming', 'nevada', 'texas'],
   },
-  {
-    slug: 'arizona',
-    name: 'Arizona',
-    abbr: 'AZ',
-    taxType: 'flat',
-    topRate: 0.025,
-    standardDeductionSingle: 16100,
-    bracketsSingle: [{ upTo: null, rate: 0.025 }],
+  arizona: {
     localTaxNote: 'Arizona prohibits municipal personal income taxes on freelancers.',
     summary: 'Arizona uses a low 2.5% flat income tax rate paired with a federal-aligned standard deduction, making it one of the most tax-friendly states with an income tax.',
     neighbors: ['nevada', 'california', 'utah', 'new-mexico'],
   },
-  {
-    slug: 'arkansas',
-    name: 'Arkansas',
-    abbr: 'AR',
-    taxType: 'progressive',
-    topRate: 0.037,
-    standardDeductionSingle: 2470,
-    bracketsSingle: [
-      { upTo: 5599, rate: 0.0 },
-      { upTo: 11199, rate: 0.02 },
-      { upTo: 15999, rate: 0.03 },
-      { upTo: 26399, rate: 0.034 },
-      { upTo: null, rate: 0.037 },
-    ],
+  arkansas: {
     localTaxNote: 'No city or county individual income taxes apply in Arkansas.',
     summary: 'Arkansas trimmed its top marginal income tax rate to 3.7% for single and pass-through filers (with a $2,470 single standard deduction and separate upper schedule above $94,700), keeping effective state burdens modest for mid-earners.',
     neighbors: ['texas', 'tennessee', 'missouri', 'louisiana'],
   },
-  {
-    slug: 'california',
-    name: 'California',
-    abbr: 'CA',
-    taxType: 'progressive',
-    topRate: 0.133,
-    standardDeductionSingle: 5900,
-    bracketsSingle: [
-      { upTo: 11456, rate: 0.01 },
-      { upTo: 27157, rate: 0.02 },
-      { upTo: 42861, rate: 0.04 },
-      { upTo: 59498, rate: 0.06 },
-      { upTo: 75197, rate: 0.08 },
-      { upTo: 384109, rate: 0.093 },
-      { upTo: 460927, rate: 0.103 },
-      { upTo: 768213, rate: 0.113 },
-      { upTo: 1000000, rate: 0.123 },
-      { upTo: null, rate: 0.133 },
-    ],
+  california: {
     localTaxNote: 'No personal city income tax, though California single-member LLCs owe an $800 annual franchise tax regardless of profit.',
     summary: 'California imposes steeply progressive state brackets climbing from 1% to 13.3% above $1M (12.3% base plus 1% mental/behavioral health surcharge; CA SDI is a W-2 payroll tax and does not apply to 1099 Schedule C income) and does not conform to the federal 20% QBI deduction.',
     neighbors: ['nevada', 'oregon', 'arizona', 'texas'],
   },
-  {
-    slug: 'colorado',
-    name: 'Colorado',
-    abbr: 'CO',
-    taxType: 'flat',
-    topRate: 0.044,
-    standardDeductionSingle: 16100,
-    bracketsSingle: [{ upTo: null, rate: 0.044 }],
+  colorado: {
     localTaxNote: 'Denver charges a flat monthly occupational privilege tax ($5.75/mo employee + $4/mo employer for earnings >= $500/mo in city limits); Aurora repealed its OPT in 2025.',
     summary: 'Colorado taxes federal taxable income at a flat 4.4% rate, automatically passing through the federal standard deduction and QBI deduction (though HB 25B-1001 requires adding back QBI above $500,000 Single / $1,000,000 MFJ AGI).',
     neighbors: ['utah', 'wyoming', 'new-mexico', 'kansas'],
   },
-  {
-    slug: 'connecticut',
-    name: 'Connecticut',
-    abbr: 'CT',
-    taxType: 'progressive',
-    topRate: 0.0699,
-    standardDeductionSingle: 0,
-    bracketsSingle: [
-      { upTo: 10000, rate: 0.02 },
-      { upTo: 50000, rate: 0.045 },
-      { upTo: 100000, rate: 0.055 },
-      { upTo: 200000, rate: 0.06 },
-      { upTo: 250000, rate: 0.065 },
-      { upTo: 500000, rate: 0.069 },
-      { upTo: null, rate: 0.0699 },
-    ],
+  connecticut: {
     localTaxNote: 'Connecticut has no municipal or county income taxes.',
     summary: 'Connecticut uses seven progressive brackets starting at 2% and topping out at 6.99%, with personal exemption credits phasing out at higher incomes.',
     neighbors: ['new-york', 'massachusetts', 'rhode-island', 'new-jersey'],
   },
-  {
-    slug: 'delaware',
-    name: 'Delaware',
-    abbr: 'DE',
-    taxType: 'progressive',
-    topRate: 0.066,
-    standardDeductionSingle: 3250,
-    bracketsSingle: [
-      { upTo: 2000, rate: 0.0 },
-      { upTo: 5000, rate: 0.022 },
-      { upTo: 10000, rate: 0.039 },
-      { upTo: 20000, rate: 0.048 },
-      { upTo: 25000, rate: 0.052 },
-      { upTo: 60000, rate: 0.0555 },
-      { upTo: null, rate: 0.066 },
-    ],
+  delaware: {
     localTaxNote: 'Wilmington levies a 1.25% city earned income tax on residents and people working inside city limits.',
     summary: 'Delaware applies moderate progressive income tax brackets capping at 6.6% above $60,000, with no state sales tax.',
     neighbors: ['pennsylvania', 'maryland', 'new-jersey', 'virginia'],
   },
-  {
-    slug: 'district-of-columbia',
-    name: 'District of Columbia',
-    abbr: 'DC',
-    taxType: 'progressive',
-    topRate: 0.1075,
-    standardDeductionSingle: 15000,
-    bracketsSingle: [
-      { upTo: 10000, rate: 0.04 },
-      { upTo: 40000, rate: 0.06 },
-      { upTo: 60000, rate: 0.065 },
-      { upTo: 250000, rate: 0.085 },
-      { upTo: 500000, rate: 0.0925 },
-      { upTo: 1000000, rate: 0.0975 },
-      { upTo: null, rate: 0.1075 },
-    ],
+  'district-of-columbia': {
     localTaxNote: 'DC imposes an Unincorporated Business Franchise Tax (UBFT) of 8.25% if gross receipts exceed $12,000 unless exempted as a professional service.',
     summary: 'Washington, D.C. uses a decoupled $15,000 single standard deduction while charging steeply progressive income rates from 4% up to 10.75%.',
     neighbors: ['maryland', 'virginia', 'delaware', 'pennsylvania'],
   },
-  {
-    slug: 'florida',
-    name: 'Florida',
-    abbr: 'FL',
-    taxType: 'none',
-    topRate: 0,
-    standardDeductionSingle: 0,
-    bracketsSingle: [],
+  florida: {
     localTaxNote: 'Florida has a constitutional ban on personal income tax at both state and local levels.',
     summary: 'Florida collects 0% personal state income tax on 1099 earnings, keeping your self-employment tax burden strictly federal.',
     neighbors: ['georgia', 'alabama', 'texas', 'tennessee'],
   },
-  {
-    slug: 'georgia',
-    name: 'Georgia',
-    abbr: 'GA',
-    taxType: 'flat',
-    topRate: 0.0499,
-    standardDeductionSingle: 15000,
-    bracketsSingle: [{ upTo: null, rate: 0.0499 }],
+  georgia: {
     localTaxNote: 'No city or county individual income taxes apply in Georgia.',
     summary: 'Georgia operates under a flattened single-rate income tax structure stepped down to 4.99% with a $15,000 standard deduction for single and Head of Household filers.',
     neighbors: ['florida', 'north-carolina', 'tennessee', 'south-carolina'],
   },
-  {
-    slug: 'hawaii',
-    name: 'Hawaii',
-    abbr: 'HI',
-    taxType: 'progressive',
-    topRate: 0.11,
-    standardDeductionSingle: 8000,
-    bracketsSingle: [
-      { upTo: 9600, rate: 0.014 },
-      { upTo: 14400, rate: 0.032 },
-      { upTo: 19200, rate: 0.055 },
-      { upTo: 24000, rate: 0.064 },
-      { upTo: 36000, rate: 0.068 },
-      { upTo: 48000, rate: 0.072 },
-      { upTo: 125000, rate: 0.076 },
-      { upTo: 175000, rate: 0.079 },
-      { upTo: 225000, rate: 0.0825 },
-      { upTo: 275000, rate: 0.09 },
-      { upTo: 325000, rate: 0.10 },
-      { upTo: null, rate: 0.11 },
-    ],
+  hawaii: {
     localTaxNote: 'No municipal income tax, though Hawaii charges a 4%–4.5% General Excise Tax (GET) on gross business receipts.',
     summary: 'Hawaii features 12 brackets ending at 11% alongside an expanded $8,000 single standard deduction under Act 46, plus a separate gross-receipts excise tax on freelancers.',
     neighbors: ['california', 'washington', 'nevada', 'oregon'],
   },
-  {
-    slug: 'idaho',
-    name: 'Idaho',
-    abbr: 'ID',
-    taxType: 'flat',
-    topRate: 0.053,
-    standardDeductionSingle: 16100,
-    bracketsSingle: [
-      { upTo: 4811, rate: 0.0 },
-      { upTo: null, rate: 0.053 },
-    ],
+  idaho: {
     localTaxNote: 'Idaho does not levy local personal income taxes.',
     summary: 'Idaho applies a 5.3% flat rate piggybacking Federal Taxable Income (including the 20% QBI deduction under Form 40 HB 559) above an initial 0% threshold ($4,811 single).',
     neighbors: ['utah', 'washington', 'oregon', 'montana'],
   },
-  {
-    slug: 'illinois',
-    name: 'Illinois',
-    abbr: 'IL',
-    taxType: 'flat',
-    topRate: 0.0495,
-    standardDeductionSingle: 2925,
-    bracketsSingle: [{ upTo: null, rate: 0.0495 }],
+  illinois: {
     localTaxNote: 'No local personal income tax; sole proprietors generally avoid the 1.5% Personal Property Replacement Tax applicable to partnerships/S-corps.',
     summary: 'Illinois applies a flat 4.95% tax rate to adjusted gross income after a modest personal exemption ($2,925 single, disallowed above $250k Single / $500k MFJ AGI), without allowing the federal standard deduction.',
     neighbors: ['indiana', 'wisconsin', 'missouri', 'iowa'],
   },
-  {
-    slug: 'indiana',
-    name: 'Indiana',
-    abbr: 'IN',
-    taxType: 'flat',
-    topRate: 0.0295,
-    standardDeductionSingle: 1000,
-    bracketsSingle: [{ upTo: null, rate: 0.0295 }],
+  indiana: {
     localTaxNote: 'Almost every Indiana county levies an additional County Adjusted Gross Income Tax ranging from 0.50% to 3.00% (2026 Departmental Notice #1).',
     summary: 'Indiana offers a low 2.95% flat state rate, though freelancers should budget an extra ~1.5%–2.5% for county income tax.',
     neighbors: ['illinois', 'ohio', 'michigan', 'kentucky'],
   },
-  {
-    slug: 'iowa',
-    name: 'Iowa',
-    abbr: 'IA',
-    taxType: 'flat',
-    topRate: 0.038,
-    standardDeductionSingle: 16100,
-    bracketsSingle: [{ upTo: null, rate: 0.038 }],
+  iowa: {
     localTaxNote: 'Some Iowa school districts collect an income surtax calculated as a percentage of state tax liability.',
     summary: 'Iowa completed its move to a single flat 3.8% income tax rate mapped onto federal taxable income.',
     neighbors: ['minnesota', 'illinois', 'nebraska', 'missouri'],
   },
-  {
-    slug: 'kansas',
-    name: 'Kansas',
-    abbr: 'KS',
-    taxType: 'progressive',
-    topRate: 0.0558,
-    standardDeductionSingle: 3605,
-    bracketsSingle: [
-      { upTo: 23000, rate: 0.052 },
-      { upTo: null, rate: 0.0558 },
-    ],
+  kansas: {
     localTaxNote: 'No municipal earned income taxes apply to Kansas contractors.',
     summary: 'Kansas streamlined its brackets into two tiers (5.2% and 5.58%), pairing a $3,605 single standard deduction with a $9,160 single personal exemption ($18,320 MFJ).',
     neighbors: ['missouri', 'colorado', 'nebraska', 'oklahoma'],
   },
-  {
-    slug: 'kentucky',
-    name: 'Kentucky',
-    abbr: 'KY',
-    taxType: 'flat',
-    topRate: 0.035,
-    standardDeductionSingle: 3360,
-    bracketsSingle: [{ upTo: null, rate: 0.035 }],
+  kentucky: {
     localTaxNote: 'Many Kentucky cities and counties (e.g., Louisville/Jefferson County at 2.2%, Lexington at 2.25%) assess local occupational license taxes on net profit.',
     summary: 'Kentucky taxes personal income at a stepped-down flat 3.5% state rate above a $3,360 standard deduction, though municipal occupational license fees can add 1%–2.5% depending on county.',
     neighbors: ['tennessee', 'indiana', 'ohio', 'virginia'],
   },
-  {
-    slug: 'louisiana',
-    name: 'Louisiana',
-    abbr: 'LA',
-    taxType: 'flat',
-    topRate: 0.03,
-    standardDeductionSingle: 12875,
-    bracketsSingle: [{ upTo: null, rate: 0.03 }],
+  louisiana: {
     localTaxNote: 'No parish or municipal individual income taxes are charged on self-employed income.',
     summary: 'Louisiana replaced its progressive brackets with a competitive 3.0% flat rate paired with a $12,875 single standard deduction.',
     neighbors: ['texas', 'arkansas', 'mississippi', 'florida'],
   },
-  {
-    slug: 'maine',
-    name: 'Maine',
-    abbr: 'ME',
-    taxType: 'progressive',
-    topRate: 0.0915,
-    standardDeductionSingle: 15700,
-    bracketsSingle: [
-      { upTo: 27400, rate: 0.058 },
-      { upTo: 64850, rate: 0.0675 },
-      { upTo: 1000000, rate: 0.0715 },
-      { upTo: null, rate: 0.0915 },
-    ],
+  maine: {
     localTaxNote: 'Maine does not impose local city or county income taxes.',
     summary: 'Maine pairs a $15,700 standard deduction and $5,300 personal exemption with brackets of 5.8%, 6.75%, 7.15% above $64,850, and 9.15% (2% millionaire surcharge) above $1,000,000 ($1,500,000 MFJ).',
     neighbors: ['new-hampshire', 'massachusetts', 'vermont', 'connecticut'],
   },
-  {
-    slug: 'maryland',
-    name: 'Maryland',
-    abbr: 'MD',
-    taxType: 'progressive',
-    topRate: 0.065,
-    standardDeductionSingle: 3400,
-    bracketsSingle: [
-      { upTo: 1000, rate: 0.02 },
-      { upTo: 2000, rate: 0.03 },
-      { upTo: 3000, rate: 0.04 },
-      { upTo: 100000, rate: 0.0475 },
-      { upTo: 125000, rate: 0.05 },
-      { upTo: 150000, rate: 0.0525 },
-      { upTo: 250000, rate: 0.055 },
-      { upTo: 500000, rate: 0.0575 },
-      { upTo: 1000000, rate: 0.0625 },
-      { upTo: null, rate: 0.065 },
-    ],
+  maryland: {
     localTaxNote: 'Every Maryland county and Baltimore City adds a mandatory local piggyback income tax ranging from 2.25% to 3.30% (statutory county cap raised to 3.30%).',
     summary: 'Maryland’s state top brackets climb from 5.75% to 6.25% above $500,000 and 6.50% above $1,000,000, and mandatory county piggyback taxes of 2.25%–3.30% push combined effective state+local rates higher.',
     neighbors: ['virginia', 'pennsylvania', 'delaware', 'district-of-columbia'],
   },
-  {
-    slug: 'massachusetts',
-    name: 'Massachusetts',
-    abbr: 'MA',
-    taxType: 'progressive',
-    topRate: 0.09,
-    standardDeductionSingle: 4400,
-    bracketsSingle: [
-      { upTo: 1107750, rate: 0.05 },
-      { upTo: null, rate: 0.09 },
-    ],
+  massachusetts: {
     localTaxNote: 'Massachusetts levies zero municipal income taxes.',
     summary: 'Massachusetts charges a flat 5.0% rate on virtually all freelance incomes, adding a 4% millionaire surtax only on income above $1,107,750.',
     neighbors: ['new-hampshire', 'new-york', 'connecticut', 'rhode-island'],
   },
-  {
-    slug: 'michigan',
-    name: 'Michigan',
-    abbr: 'MI',
-    taxType: 'flat',
-    topRate: 0.0425,
-    standardDeductionSingle: 5900,
-    bracketsSingle: [{ upTo: null, rate: 0.0425 }],
+  michigan: {
     localTaxNote: '24 Michigan cities assess municipal income taxes (e.g., Detroit 2.4%, Grand Rapids 1.5%, Lansing 1.0% for residents).',
     summary: 'Michigan applies a clean 4.25% flat tax on adjusted gross income above a personal exemption ($5,900 single), plus local city tax in select metros.',
     neighbors: ['ohio', 'indiana', 'wisconsin', 'illinois'],
   },
-  {
-    slug: 'minnesota',
-    name: 'Minnesota',
-    abbr: 'MN',
-    taxType: 'progressive',
-    topRate: 0.0985,
-    standardDeductionSingle: 15300,
-    bracketsSingle: [
-      { upTo: 33310, rate: 0.0535 },
-      { upTo: 109430, rate: 0.068 },
-      { upTo: 203150, rate: 0.0785 },
-      { upTo: null, rate: 0.0985 },
-    ],
+  minnesota: {
     localTaxNote: 'No municipal personal income taxes apply in Minnesota.',
     summary: 'Minnesota starts at a relatively steep 5.35% bottom rate and climbs to 9.85% on high earners, balanced by a generous $15,300 single standard deduction.',
     neighbors: ['wisconsin', 'iowa', 'south-dakota', 'north-dakota'],
   },
-  {
-    slug: 'mississippi',
-    name: 'Mississippi',
-    abbr: 'MS',
-    taxType: 'progressive',
-    topRate: 0.04,
-    standardDeductionSingle: 2300,
-    bracketsSingle: [
-      { upTo: 10000, rate: 0.0 },
-      { upTo: null, rate: 0.04 },
-    ],
+  mississippi: {
     localTaxNote: 'No city or county individual income taxes in Mississippi.',
     summary: 'Mississippi exempts the first $10,000 of taxable income (on top of a $2,300 single standard deduction and $6,000 single personal exemption) and taxes everything above at 4.0%.',
     neighbors: ['tennessee', 'alabama', 'louisiana', 'arkansas'],
   },
-  {
-    slug: 'missouri',
-    name: 'Missouri',
-    abbr: 'MO',
-    taxType: 'progressive',
-    topRate: 0.047,
-    standardDeductionSingle: 16100,
-    bracketsSingle: [
-      { upTo: 1348, rate: 0.0 },
-      { upTo: 2696, rate: 0.02 },
-      { upTo: 4044, rate: 0.025 },
-      { upTo: 5392, rate: 0.03 },
-      { upTo: 6740, rate: 0.035 },
-      { upTo: 8088, rate: 0.04 },
-      { upTo: 9436, rate: 0.045 },
-      { upTo: null, rate: 0.047 },
-    ],
+  missouri: {
     localTaxNote: 'Kansas City and St. Louis both levy a 1% municipal earnings tax on residents and people performing work inside city boundaries.',
     summary: 'Missouri tops out at 4.7% above $9,436 of taxable income while granting the full federal standard deduction.',
     neighbors: ['kansas', 'illinois', 'iowa', 'arkansas'],
   },
-  {
-    slug: 'montana',
-    name: 'Montana',
-    abbr: 'MT',
-    taxType: 'progressive',
-    topRate: 0.0565,
-    standardDeductionSingle: 16100,
-    bracketsSingle: [
-      { upTo: 47500, rate: 0.047 },
-      { upTo: null, rate: 0.0565 },
-    ],
+  montana: {
     localTaxNote: 'Montana has zero city or county income taxes and zero state sales tax.',
     summary: 'Montana simplified its tax code into two brackets (4.7% and 5.65%) starting from federal taxable income, though MCA §15-30-2120(2) requires adding back the federal §199A QBI deduction.',
     neighbors: ['wyoming', 'idaho', 'north-dakota', 'south-dakota'],
   },
-  {
-    slug: 'nebraska',
-    name: 'Nebraska',
-    abbr: 'NE',
-    taxType: 'progressive',
-    topRate: 0.0455,
-    standardDeductionSingle: 8850,
-    bracketsSingle: [
-      { upTo: 4130, rate: 0.0246 },
-      { upTo: 24760, rate: 0.0351 },
-      { upTo: null, rate: 0.0455 },
-    ],
+  nebraska: {
     localTaxNote: 'No local city or county personal income taxes in Nebraska.',
     summary: 'Nebraska continues its multi-year rate cuts with the top marginal rate stepped down to 4.55% above $24,760 ($8,850 single standard deduction).',
     neighbors: ['iowa', 'kansas', 'south-dakota', 'colorado'],
   },
-  {
-    slug: 'nevada',
-    name: 'Nevada',
-    abbr: 'NV',
-    taxType: 'none',
-    topRate: 0,
-    standardDeductionSingle: 0,
-    bracketsSingle: [],
+  nevada: {
     localTaxNote: 'No state or local individual income tax on freelancers or remote sole proprietors.',
     summary: 'Nevada levies 0% individual income tax, making it a popular domicile for digital freelancers and e-commerce founders.',
     neighbors: ['california', 'arizona', 'utah', 'texas'],
   },
-  {
-    slug: 'new-hampshire',
-    name: 'New Hampshire',
-    abbr: 'NH',
-    taxType: 'none',
-    topRate: 0,
-    standardDeductionSingle: 0,
-    bracketsSingle: [],
+  'new-hampshire': {
     localTaxNote: 'Note: New Hampshire levies a separate 7.5% Business Profits Tax (BPT) only if gross business income exceeds $109,000.',
     summary: 'New Hampshire charges 0% tax on individual earned wages and freelance personal income (and repealed its Interest & Dividends tax).',
     neighbors: ['massachusetts', 'maine', 'vermont', 'florida'],
   },
-  {
-    slug: 'new-jersey',
-    name: 'New Jersey',
-    abbr: 'NJ',
-    taxType: 'progressive',
-    topRate: 0.1075,
-    standardDeductionSingle: 1000,
-    bracketsSingle: [
-      { upTo: 20000, rate: 0.014 },
-      { upTo: 35000, rate: 0.0175 },
-      { upTo: 40000, rate: 0.035 },
-      { upTo: 75000, rate: 0.05525 },
-      { upTo: 500000, rate: 0.0637 },
-      { upTo: 1000000, rate: 0.0897 },
-      { upTo: null, rate: 0.1075 },
-    ],
+  'new-jersey': {
     localTaxNote: 'Newark levies a 1% payroll tax on employers, but freelancers do not face municipal personal income tax.',
     summary: 'New Jersey maintains moderate rates (5.525%–6.37%) across middle freelance brackets up to $500k before jumping to 8.97%–10.75% for very high earners.',
     neighbors: ['new-york', 'pennsylvania', 'delaware', 'connecticut'],
   },
-  {
-    slug: 'new-mexico',
-    name: 'New Mexico',
-    abbr: 'NM',
-    taxType: 'progressive',
-    topRate: 0.059,
-    standardDeductionSingle: 16100,
-    bracketsSingle: [
-      { upTo: 5500, rate: 0.015 },
-      { upTo: 16500, rate: 0.032 },
-      { upTo: 33500, rate: 0.043 },
-      { upTo: 66500, rate: 0.047 },
-      { upTo: 210000, rate: 0.049 },
-      { upTo: null, rate: 0.059 },
-    ],
+  'new-mexico': {
     localTaxNote: 'No local personal income tax, though New Mexico applies a Gross Receipts Tax (GRT) on in-state service sales.',
     summary: 'New Mexico offers a newly lowered 1.5% starter bracket and keeps rates under 4.9% all the way up to $210,000 of taxable income.',
     neighbors: ['arizona', 'colorado', 'texas', 'utah'],
   },
-  {
-    slug: 'new-york',
-    name: 'New York',
-    abbr: 'NY',
-    taxType: 'progressive',
-    topRate: 0.109,
-    standardDeductionSingle: 8000,
-    bracketsSingle: [
-      { upTo: 8500, rate: 0.039 },
-      { upTo: 11700, rate: 0.044 },
-      { upTo: 13900, rate: 0.0515 },
-      { upTo: 80650, rate: 0.054 },
-      { upTo: 215400, rate: 0.059 },
-      { upTo: 1077550, rate: 0.0685 },
-      { upTo: 5000000, rate: 0.0965 },
-      { upTo: 25000000, rate: 0.103 },
-      { upTo: null, rate: 0.109 },
-    ],
+  'new-york': {
     localTaxNote: 'New York City residents pay an additional 3.078%–3.876% NYC personal income tax, plus the Metropolitan Commuter Transportation Mobility Tax (MCTMT) above $150,000 net earnings at 0.60% in NYC (Zone 1) and 0.34% in suburban MCTD counties (Zone 2).',
     summary: 'New York State rates sit around 5.4%–6.85% for most freelancers, though NYC residents must also factor in an extra ~3.88% city tax.',
     neighbors: ['new-jersey', 'connecticut', 'pennsylvania', 'massachusetts'],
   },
-  {
-    slug: 'north-carolina',
-    name: 'North Carolina',
-    abbr: 'NC',
-    taxType: 'flat',
-    topRate: 0.0399,
-    standardDeductionSingle: 12750,
-    bracketsSingle: [{ upTo: null, rate: 0.0399 }],
+  'north-carolina': {
     localTaxNote: 'North Carolina strictly prohibits city or county personal income taxes.',
     summary: 'North Carolina reduced its flat income tax rate to 3.99% with a $12,750 single standard deduction, making it highly competitive on the East Coast.',
     neighbors: ['south-carolina', 'virginia', 'georgia', 'tennessee'],
   },
-  {
-    slug: 'north-dakota',
-    name: 'North Dakota',
-    abbr: 'ND',
-    taxType: 'progressive',
-    topRate: 0.025,
-    standardDeductionSingle: 16100,
-    bracketsSingle: [
-      { upTo: 49575, rate: 0.0 },
-      { upTo: 250400, rate: 0.0195 },
-      { upTo: null, rate: 0.025 },
-    ],
+  'north-dakota': {
     localTaxNote: 'No local city or county income taxes apply in North Dakota.',
     summary: 'North Dakota completely exempts the first $49,575 of taxable income for single filers and charges just 1.95%–2.5% above that.',
     neighbors: ['south-dakota', 'minnesota', 'montana', 'wyoming'],
   },
-  {
-    slug: 'ohio',
-    name: 'Ohio',
-    abbr: 'OH',
-    taxType: 'progressive',
-    topRate: 0.0275,
-    standardDeductionSingle: 2400,
-    bracketsSingle: [
-      { upTo: 26050, rate: 0.0 },
-      { upTo: null, rate: 0.0275 },
-    ],
+  ohio: {
     localTaxNote: 'Most Ohio cities charge municipal income taxes (typically 1.5%–2.5%, e.g., Columbus/Cleveland 2.5%, Cincinnati 1.8%) on resident and workplace net profit.',
-    summary: 'Ohio’s state rate sits at a very low 2.75% above $26,050 (with a tiered personal exemption of $2,400 at MAGI <= $40k down to $0 above $500k, plus a generous pass-through business income deduction), though municipal city taxes add ~2%.',
+    summary: 'Ohio’s Business Income Deduction (O.R.C. §5747.01(A)(28)) exempts the first $250,000 of Schedule C business income from Ohio state income tax (with excess business income taxed at a flat 3%), while W-2/non-business income pays 2.75% above $26,050 and Ohio municipalities still levy ~1.5%–2.5% city income tax.',
     neighbors: ['pennsylvania', 'michigan', 'indiana', 'kentucky'],
   },
-  {
-    slug: 'oklahoma',
-    name: 'Oklahoma',
-    abbr: 'OK',
-    taxType: 'progressive',
-    topRate: 0.045,
-    standardDeductionSingle: 6350,
-    bracketsSingle: [
-      { upTo: 3750, rate: 0.0 },
-      { upTo: 4900, rate: 0.025 },
-      { upTo: 7200, rate: 0.035 },
-      { upTo: null, rate: 0.045 },
-    ],
+  oklahoma: {
     localTaxNote: 'Oklahoma prohibits municipal or county personal income taxes.',
     summary: 'Oklahoma reaches its 4.5% top rate early at $7,200 of taxable income (with 0% up to $3,750), keeping overall state liabilities predictable and moderate.',
     neighbors: ['texas', 'kansas', 'arkansas', 'colorado'],
   },
-  {
-    slug: 'oregon',
-    name: 'Oregon',
-    abbr: 'OR',
-    taxType: 'progressive',
-    topRate: 0.099,
-    standardDeductionSingle: 2910,
-    bracketsSingle: [
-      { upTo: 4550, rate: 0.0475 },
-      { upTo: 11400, rate: 0.0675 },
-      { upTo: 125000, rate: 0.0875 },
-      { upTo: null, rate: 0.099 },
-    ],
+  oregon: {
     localTaxNote: 'Portland/Multnomah County residents face additional local Preschool for All (1.5%–3%) and Metro Supportive Housing (1%) taxes above income thresholds.',
     summary: 'Oregon offsets its 0% sales tax with high income tax rates hitting 8.75% at just $11,400 and 9.9% above $125,000.',
     neighbors: ['washington', 'california', 'nevada', 'idaho'],
   },
-  {
-    slug: 'pennsylvania',
-    name: 'Pennsylvania',
-    abbr: 'PA',
-    taxType: 'flat',
-    topRate: 0.0307,
-    standardDeductionSingle: 0,
-    bracketsSingle: [{ upTo: null, rate: 0.0307 }],
+  pennsylvania: {
     localTaxNote: 'Almost every Pennsylvania municipality levies a Local Earned Income Tax (typically 1.0%, or 3.735% for Philadelphia residents) with no standard deduction.',
     summary: 'Pennsylvania enforces a strict 3.07% flat state tax with zero standard deduction, alongside mandatory municipal Earned Income Taxes.',
     neighbors: ['new-jersey', 'new-york', 'ohio', 'maryland'],
   },
-  {
-    slug: 'rhode-island',
-    name: 'Rhode Island',
-    abbr: 'RI',
-    taxType: 'progressive',
-    topRate: 0.0599,
-    standardDeductionSingle: 11200,
-    bracketsSingle: [
-      { upTo: 82050, rate: 0.0375 },
-      { upTo: 186450, rate: 0.0475 },
-      { upTo: null, rate: 0.0599 },
-    ],
+  'rhode-island': {
     localTaxNote: 'Rhode Island has no municipal personal income taxes.',
     summary: 'Rhode Island uses three clean brackets peaking at 5.99% above $186,450, paired with an inflation-adjusted $11,200 single standard deduction.',
     neighbors: ['massachusetts', 'connecticut', 'new-york', 'new-hampshire'],
   },
-  {
-    slug: 'south-carolina',
-    name: 'South Carolina',
-    abbr: 'SC',
-    taxType: 'progressive',
-    topRate: 0.0521,
-    standardDeductionSingle: 15000,
-    bracketsSingle: [
-      { upTo: 30000, rate: 0.0199 },
-      { upTo: null, rate: 0.0521 },
-    ],
+  'south-carolina': {
     localTaxNote: 'No city or county individual income taxes apply in South Carolina.',
     summary: 'Under Act 110 for TY 2026, South Carolina uses Federal AGI minus up to a $15,000 SCIAD deduction (phasing out $40k–$95k AGI, no QBI pass-through) and taxes 1.99% up to $30,000 and 5.21% above.',
     neighbors: ['north-carolina', 'georgia', 'florida', 'tennessee'],
   },
-  {
-    slug: 'south-dakota',
-    name: 'South Dakota',
-    abbr: 'SD',
-    taxType: 'none',
-    topRate: 0,
-    standardDeductionSingle: 0,
-    bracketsSingle: [],
+  'south-dakota': {
     localTaxNote: 'No state or municipal individual income taxes.',
     summary: 'South Dakota imposes 0% personal income tax on freelancers, consultants, and remote business owners.',
     neighbors: ['north-dakota', 'wyoming', 'minnesota', 'nebraska'],
   },
-  {
-    slug: 'tennessee',
-    name: 'Tennessee',
-    abbr: 'TN',
-    taxType: 'none',
-    topRate: 0,
-    standardDeductionSingle: 0,
-    bracketsSingle: [],
+  tennessee: {
     localTaxNote: 'No personal income tax; sole proprietors with under $100k gross receipts in a county are generally exempt from local business gross-receipts tax.',
     summary: 'Tennessee levies 0% individual income tax on 1099 freelance earnings, keeping total tax limited to federal income and SE tax.',
     neighbors: ['florida', 'texas', 'georgia', 'north-carolina'],
   },
-  {
-    slug: 'texas',
-    name: 'Texas',
-    abbr: 'TX',
-    taxType: 'none',
-    topRate: 0,
-    standardDeductionSingle: 0,
-    bracketsSingle: [],
+  texas: {
     localTaxNote: 'Texas prohibits state and municipal personal income taxes; sole proprietorships are also exempt from the Texas Franchise Tax.',
     summary: 'Texas collects 0% personal state income tax on 1099 self-employed income, preserving maximum take-home pay.',
     neighbors: ['florida', 'nevada', 'california', 'oklahoma'],
   },
-  {
-    slug: 'utah',
-    name: 'Utah',
-    abbr: 'UT',
-    taxType: 'flat',
-    topRate: 0.0445,
-    standardDeductionSingle: 0,
-    bracketsSingle: [{ upTo: null, rate: 0.0445 }],
+  utah: {
     localTaxNote: 'Utah does not assess local city or county income taxes.',
     summary: 'Utah applies a flat 4.45% rate across adjusted gross income, tempered by a 6% taxpayer tax credit that effectively mimics a standard deduction.',
     neighbors: ['colorado', 'arizona', 'nevada', 'idaho'],
   },
-  {
-    slug: 'vermont',
-    name: 'Vermont',
-    abbr: 'VT',
-    taxType: 'progressive',
-    topRate: 0.0875,
-    standardDeductionSingle: 7850,
-    bracketsSingle: [
-      { upTo: 50750, rate: 0.0335 },
-      { upTo: 122850, rate: 0.066 },
-      { upTo: 256300, rate: 0.076 },
-      { upTo: null, rate: 0.0875 },
-    ],
+  vermont: {
     localTaxNote: 'No municipal income tax, though Vermont’s Child Care Contribution adds a small 0.11% payroll/self-employment levy.',
     summary: 'Vermont uses four brackets ranging from 3.35% up to 8.75% with modest state standard deductions ($7,850 single).',
     neighbors: ['new-hampshire', 'maine', 'massachusetts', 'new-york'],
   },
-  {
-    slug: 'virginia',
-    name: 'Virginia',
-    abbr: 'VA',
-    taxType: 'progressive',
-    topRate: 0.0575,
-    standardDeductionSingle: 8750,
-    bracketsSingle: [
-      { upTo: 3000, rate: 0.02 },
-      { upTo: 5000, rate: 0.03 },
-      { upTo: 17000, rate: 0.05 },
-      { upTo: null, rate: 0.0575 },
-    ],
+  virginia: {
     localTaxNote: 'Virginia does not charge municipal personal income taxes, though counties may charge small annual Business Professional Occupational License (BPOL) fees.',
     summary: 'Virginia’s brackets settle into a 5.75% top rate above $17,000 of taxable income alongside an $8,750 standard deduction.',
     neighbors: ['maryland', 'north-carolina', 'district-of-columbia', 'tennessee'],
   },
-  {
-    slug: 'washington',
-    name: 'Washington',
-    abbr: 'WA',
-    taxType: 'none',
-    topRate: 0,
-    standardDeductionSingle: 0,
-    bracketsSingle: [],
+  washington: {
     localTaxNote: 'No personal income tax on 1099 freelance earnings (note: Washington charges a 7%–9.9% tax on long-term capital gains over $290,000 and a small B&O gross-receipts tax over $125k revenue).',
     summary: 'Washington levies 0% individual income tax on earned freelance wages and 1099 self-employment income.',
     neighbors: ['oregon', 'idaho', 'california', 'texas'],
   },
-  {
-    slug: 'west-virginia',
-    name: 'West Virginia',
-    abbr: 'WV',
-    taxType: 'progressive',
-    topRate: 0.0458,
-    standardDeductionSingle: 2000,
-    bracketsSingle: [
-      { upTo: 10000, rate: 0.0211 },
-      { upTo: 25000, rate: 0.0281 },
-      { upTo: 40000, rate: 0.0316 },
-      { upTo: 60000, rate: 0.0422 },
-      { upTo: null, rate: 0.0458 },
-    ],
+  'west-virginia': {
     localTaxNote: 'No local personal income taxes apply in West Virginia.',
     summary: 'West Virginia continues cutting income rates with five brackets maxing out at 4.58% above $60,000.',
     neighbors: ['virginia', 'pennsylvania', 'ohio', 'kentucky'],
   },
-  {
-    slug: 'wisconsin',
-    name: 'Wisconsin',
-    abbr: 'WI',
-    taxType: 'progressive',
-    topRate: 0.0765,
-    standardDeductionSingle: 13960,
-    bracketsSingle: [
-      { upTo: 15110, rate: 0.035 },
-      { upTo: 51950, rate: 0.044 },
-      { upTo: 332720, rate: 0.053 },
-      { upTo: null, rate: 0.0765 },
-    ],
+  wisconsin: {
     localTaxNote: 'Wisconsin does not charge local city or county individual income taxes.',
     summary: 'Wisconsin keeps most middle-bracket freelancers in its 5.3% tier (up to $332,720) and provides a sliding standard deduction ($13,960 single).',
     neighbors: ['minnesota', 'illinois', 'michigan', 'iowa'],
   },
-  {
-    slug: 'wyoming',
-    name: 'Wyoming',
-    abbr: 'WY',
-    taxType: 'none',
-    topRate: 0,
-    standardDeductionSingle: 0,
-    bracketsSingle: [],
+  wyoming: {
     localTaxNote: 'No personal or corporate state income tax in Wyoming.',
     summary: 'Wyoming assesses 0% individual state income tax on 1099 contractors and LLC owners.',
     neighbors: ['colorado', 'montana', 'utah', 'south-dakota'],
   },
-];
+};
 
-export const STATE_TAXES_2026: StateTaxProfile[] = STATE_TAXES_2026_RAW.map((s) => ({
-  ...s,
-  audit: STATE_2027_STATUTORY_SLUGS.has(s.slug)
-    ? {
-        ...DEFAULT_STATE_AUDIT_2026,
-        scheduledEvents: [
-          {
-            date: '2027-01-01',
-            summary: `Verify 2027 statutory rate step-down or inflation indexing for ${s.name}`,
-            severity: 'info',
-          },
-        ],
-      }
-    : DEFAULT_STATE_AUDIT_2026,
-}));
+export const STATE_TAXES_2026: StateTaxProfile[] = STATE_TAX_RATES_2026.map((base) => {
+  const editorial = STATE_EDITORIAL_2026[base.slug];
+  return {
+    ...base,
+    ...editorial,
+    audit: STATE_2027_STATUTORY_SLUGS.has(base.slug)
+      ? {
+          ...DEFAULT_STATE_AUDIT_2026,
+          scheduledEvents: [
+            {
+              date: '2027-01-01',
+              summary: `Verify 2027 statutory rate step-down or inflation indexing for ${base.name}`,
+              severity: 'info',
+            },
+          ],
+        }
+      : DEFAULT_STATE_AUDIT_2026,
+  };
+});
 
 export const STATE_TAX_MAP: Record<string, StateTaxProfile> = Object.fromEntries(
   STATE_TAXES_2026.map((s) => [s.slug, s])

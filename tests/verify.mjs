@@ -269,6 +269,173 @@ const depop = PLATFORMS.find((p) => p.slug === 'depop');
 const depopBoost = calculatePlatformFees(depop, { salePrice: 100, addonIds: ['depop-boosted'] });
 assert.equal(depopBoost.addonFees, 12);
 
+// 10. Audit hardening assertions (QBI phaseout, W-2 stacking, Ohio BID, MFJ/HoH brackets, W-2 PTO, platform minimums/caps/progressivity)
+const stripeAchSmall = calculatePlatformFees(stripe, { salePrice: 1000, tierId: 'ach-direct' });
+assert.equal(stripeAchSmall.processingFee, 5, 'Stripe ACH on $1,000 must cap at $5.00');
+assert.equal(stripeAchSmall.netProfit, 995);
+
+const qbiFull = calculateFederalAndState1099({
+  grossRevenue: 120000,
+  businessExpenses: 0,
+  stateSlug: 'texas',
+  filingStatus: 'single',
+  applyQbiDeduction: true,
+});
+assert.equal(
+  Math.round(qbiFull.qbiDeduction),
+  Math.round((qbiFull.agi - qbiFull.federalStandardDeduction) * 0.2)
+);
+
+const qbiPartial = calculateFederalAndState1099({
+  grossRevenue: 250000,
+  businessExpenses: 0,
+  stateSlug: 'texas',
+  filingStatus: 'single',
+  applyQbiDeduction: true,
+});
+assert.ok(
+  qbiPartial.qbiDeduction > 0 &&
+    qbiPartial.qbiDeduction < (qbiPartial.agi - qbiPartial.federalStandardDeduction) * 0.2
+);
+
+const qbiZeroDefault = calculateFederalAndState1099({
+  grossRevenue: 320000,
+  businessExpenses: 0,
+  stateSlug: 'texas',
+  filingStatus: 'single',
+  applyQbiDeduction: true,
+});
+assert.equal(qbiZeroDefault.qbiDeduction, 0);
+
+const qbiOverride = calculateFederalAndState1099({
+  grossRevenue: 320000,
+  businessExpenses: 0,
+  stateSlug: 'texas',
+  filingStatus: 'single',
+  applyQbiDeduction: true,
+  applyQbiPhaseout: false,
+});
+assert.ok(qbiOverride.qbiDeduction > 0);
+
+const stackedTx = calculateFederalAndState1099({
+  grossRevenue: 60000,
+  businessExpenses: 0,
+  w2WagesOutside: 150000,
+  stateSlug: 'texas',
+  filingStatus: 'single',
+  applyQbiDeduction: true,
+});
+assert.ok(Math.abs(stackedTx.federalIncomeTax - 10955) <= 5);
+assert.ok(Math.abs(stackedTx.totalSeTax - 5934) <= 5);
+assert.ok(Math.abs(stackedTx.totalTax - 16889) <= 5);
+
+const soloCa60 = calculateFederalAndState1099({
+  grossRevenue: 60000,
+  businessExpenses: 0,
+  stateSlug: 'california',
+  filingStatus: 'single',
+  applyQbiDeduction: true,
+});
+const stackedCa60 = calculateFederalAndState1099({
+  grossRevenue: 60000,
+  businessExpenses: 0,
+  w2WagesOutside: 150000,
+  stateSlug: 'california',
+  filingStatus: 'single',
+  applyQbiDeduction: true,
+});
+assert.ok(stackedCa60.stateIncomeTax > soloCa60.stateIncomeTax);
+
+const oh120 = calculateFederalAndState1099({ grossRevenue: 120000, businessExpenses: 0, stateSlug: 'ohio', filingStatus: 'single', applyQbiDeduction: true });
+const oh200 = calculateFederalAndState1099({ grossRevenue: 200000, businessExpenses: 0, stateSlug: 'ohio', filingStatus: 'single', applyQbiDeduction: true });
+const oh300 = calculateFederalAndState1099({ grossRevenue: 300000, businessExpenses: 0, stateSlug: 'ohio', filingStatus: 'single', applyQbiDeduction: true });
+assert.equal(oh120.stateIncomeTax, 0);
+assert.equal(oh200.stateIncomeTax, 0);
+assert.ok(Math.abs(oh300.stateIncomeTax - Math.max(0, oh300.agi - 250000) * 0.03) < 0.01);
+
+const njSingle200 = calculateFederalAndState1099({ grossRevenue: 200000, businessExpenses: 0, stateSlug: 'new-jersey', filingStatus: 'single', applyQbiDeduction: false });
+const njMfj200 = calculateFederalAndState1099({ grossRevenue: 200000, businessExpenses: 0, stateSlug: 'new-jersey', filingStatus: 'mfj', applyQbiDeduction: false });
+assert.ok(njMfj200.stateIncomeTax < njSingle200.stateIncomeTax);
+
+const nySingle120 = calculateFederalAndState1099({ grossRevenue: 120000, businessExpenses: 0, stateSlug: 'new-york', filingStatus: 'single', applyQbiDeduction: false });
+const nyMfj120 = calculateFederalAndState1099({ grossRevenue: 120000, businessExpenses: 0, stateSlug: 'new-york', filingStatus: 'mfj', applyQbiDeduction: false });
+assert.ok(nyMfj120.stateIncomeTax < nySingle120.stateIncomeTax);
+
+const mdSingle150 = calculateFederalAndState1099({ grossRevenue: 150000, businessExpenses: 0, stateSlug: 'maryland', filingStatus: 'single', applyQbiDeduction: false });
+const mdMfj150 = calculateFederalAndState1099({ grossRevenue: 150000, businessExpenses: 0, stateSlug: 'maryland', filingStatus: 'mfj', applyQbiDeduction: false });
+assert.ok(mdMfj150.stateIncomeTax < mdSingle150.stateIncomeTax);
+
+const caMfj1500 = calculateFederalAndState1099({ grossRevenue: 1500000, businessExpenses: 0, stateSlug: 'california', filingStatus: 'mfj', applyQbiDeduction: false });
+assert.equal(caMfj1500.stateMarginalRate, 0.123);
+const caMfj1700 = calculateFederalAndState1099({ grossRevenue: 1700000, businessExpenses: 0, stateSlug: 'california', filingStatus: 'mfj', applyQbiDeduction: false });
+assert.equal(caMfj1700.stateMarginalRate, 0.133);
+
+const arSingle100 = calculateFederalAndState1099({ grossRevenue: 100000, businessExpenses: 0, stateSlug: 'arkansas', filingStatus: 'single', applyQbiDeduction: false });
+const arMfj100 = calculateFederalAndState1099({ grossRevenue: 100000, businessExpenses: 0, stateSlug: 'arkansas', filingStatus: 'mfj', applyQbiDeduction: false });
+assert.ok(
+  arMfj100.stateMarginalRate === 0.037 &&
+    Math.abs(arSingle100.stateIncomeTax - arMfj100.stateIncomeTax - 2470 * 0.037) < 0.05
+);
+
+const w2Check = compareW2Vs1099({
+  w2Salary: 100000,
+  employerHealthBenefit: 7200,
+  employer401kMatch: 4000,
+  paidTimeOffDays: 20,
+  billableHoursPerYear: 2080,
+  annualBusinessOverhead: 4000,
+  stateSlug: 'texas',
+  filingStatus: 'single',
+  applyQbiDeduction: true,
+});
+assert.equal(w2Check.w2TotalCompensationValue, 111200);
+assert.equal(w2Check.effectiveBillableHours, 1920);
+
+const w2Zero = compareW2Vs1099({
+  w2Salary: 0,
+  employerHealthBenefit: 0,
+  employer401kMatch: 0,
+  paidTimeOffDays: 0,
+  billableHoursPerYear: 2080,
+  annualBusinessOverhead: 0,
+  stateSlug: 'texas',
+  filingStatus: 'single',
+  applyQbiDeduction: true,
+});
+assert.equal(w2Zero.contractorMultiplierVsW2Hourly, 0);
+
+const lossRes = calculateFederalAndState1099({
+  grossRevenue: 5000,
+  businessExpenses: 8000,
+  stateSlug: 'texas',
+  filingStatus: 'single',
+  applyQbiDeduction: true,
+});
+assert.equal(lossRes.businessExpenses, 8000);
+assert.equal(lossRes.netProfit, 0);
+
+const stockx = PLATFORMS.find((p) => p.slug === 'stockx');
+const stockxMin = calculatePlatformFees(stockx, { salePrice: 30, tierId: 'level-1' });
+assert.equal(stockxMin.platformFee, 5);
+
+const amz = PLATFORMS.find((p) => p.slug === 'amazon-fba');
+const amzMin = calculatePlatformFees(amz, { salePrice: 1, tierId: 'fbm' });
+assert.equal(amzMin.platformFee, 0.3);
+
+const etsy = PLATFORMS.find((p) => p.slug === 'etsy');
+const etsyExclusive = calculatePlatformFees(etsy, {
+  salePrice: 100,
+  addonIds: ['offsite-ads-15', 'offsite-ads-12'],
+});
+assert.equal(etsyExclusive.addonFees, 15);
+
+const ebay = PLATFORMS.find((p) => p.slug === 'ebay');
+const ebayHigh = calculatePlatformFees(ebay, { salePrice: 10000, tierId: 'most-categories' });
+assert.ok(Math.abs(ebayHigh.platformFee - (7500 * 0.136 + 2500 * 0.0235 + 0.4)) < 0.01);
+
+const largeSolved = solveRequiredListingPrice(stripe, 20000000, { tierId: 'standard-card' });
+assert.ok(largeSolved.breakdown.netProfit >= 20000000 && largeSolved.requiredSalePrice > 20000000);
+
 console.log(
   `ALL CHECKS PASSED: ${STATE_TAXES_2026.length} jurisdictions, ${PLATFORMS.length} platforms, ${GIG_PLATFORMS.length} gig verticals, reverse-pricing & 2026 IRS math verified!`
 );

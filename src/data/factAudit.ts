@@ -32,7 +32,7 @@ export interface NewsWatchFeed {
   keywords: string[];
 }
 
-export const DEFAULT_AUDIT_DATE = '2026-11-29';
+export const DEFAULT_AUDIT_DATE = '2026-12-01';
 
 export const FEDERAL_TAX_AUDIT_2026: RecordAuditMeta = {
   lastVerified: DEFAULT_AUDIT_DATE,

@@ -2,7 +2,7 @@ import type { FilingStatus } from '../data/federalTax2026.js';
 import {
   IRS_2026_MILEAGE_RATE_H1,
   IRS_2026_MILEAGE_RATE_H2,
-} from '../data/gigPlatforms.js';
+} from '../data/mileageRates2026.js';
 import { calculateFederalAndState1099 } from './taxEngine.js';
 
 export interface GigTaxInput {

@@ -76,10 +76,22 @@ export function calculatePlatformFees(
     tier.underAmountFlatFee !== undefined &&
     grossRevenue < tier.underAmountThreshold
   ) {
-    platformFee = tier.underAmountFlatFee;
+    platformFee = grossRevenue > 0 ? tier.underAmountFlatFee : 0;
   } else {
-    platformFee = grossRevenue * tier.platformPct + (tier.platformFixed ?? 0);
-    if (tier.platformMin !== undefined) {
+    const fixedFee = grossRevenue > 0 ? (tier.platformFixed ?? 0) : 0;
+    if (
+      tier.overAmountThreshold !== undefined &&
+      tier.overAmountPct !== undefined &&
+      grossRevenue > tier.overAmountThreshold
+    ) {
+      platformFee =
+        tier.overAmountThreshold * tier.platformPct +
+        (grossRevenue - tier.overAmountThreshold) * tier.overAmountPct +
+        fixedFee;
+    } else {
+      platformFee = grossRevenue * tier.platformPct + fixedFee;
+    }
+    if (tier.platformMin !== undefined && grossRevenue > 0) {
       platformFee = Math.max(platformFee, tier.platformMin);
     }
   }
@@ -96,9 +108,14 @@ export function calculatePlatformFees(
   }
 
   let addonFees = 0;
+  const seenExclusiveGroups = new Set<string>();
   for (const addon of platform.addons) {
     if (activeAddons.has(addon.id)) {
-      addonFees += grossRevenue * addon.pct + (addon.fixed ?? 0);
+      if (addon.exclusiveGroup) {
+        if (seenExclusiveGroups.has(addon.exclusiveGroup)) continue;
+        seenExclusiveGroups.add(addon.exclusiveGroup);
+      }
+      addonFees += grossRevenue * addon.pct + (grossRevenue > 0 ? (addon.fixed ?? 0) : 0);
     }
   }
 
@@ -148,11 +165,11 @@ export function solveRequiredListingPrice(
   let lo = 0;
   let hi = Math.max(100, (Math.max(0, target) + cogs + sellerShipping + 50) * 3);
 
-  while (evalPrice(hi).netProfit < target && hi < 10_000_000) {
+  while (evalPrice(hi).netProfit < target && hi < 1e12) {
     hi *= 2;
   }
 
-  for (let i = 0; i < 64; i++) {
+  for (let i = 0; i < 80; i++) {
     const mid = (lo + hi) / 2;
     if (evalPrice(mid).netProfit >= target) {
       hi = mid;

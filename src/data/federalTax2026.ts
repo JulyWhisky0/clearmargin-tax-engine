@@ -63,6 +63,22 @@ export const SE_TAX_CONSTANTS_2026 = {
   employerFicaRate: 0.0765,
 };
 
+export const QBI_CONSTANTS_2026 = {
+  rate: 0.2,
+  minActiveQbiForFloor: 1000,
+  minDeductionFloor: 400,
+  phaseInStart: {
+    single: 201750,
+    mfj: 403500,
+    hoh: 201750,
+  } as Record<FilingStatus, number>,
+  phaseInRange: {
+    single: 75000,
+    mfj: 150000,
+    hoh: 75000,
+  } as Record<FilingStatus, number>,
+};
+
 export const QUARTERLY_DEADLINES_2026 = [
   { quarter: 'Q1 2026', period: 'Jan 1 – Mar 31, 2026', dueDate: 'April 15, 2026', note: 'First federal & state estimated installment.' },
   { quarter: 'Q2 2026', period: 'Apr 1 – May 31, 2026', dueDate: 'June 15, 2026', note: 'Covers a 2-month income window before summer.' },

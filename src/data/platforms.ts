@@ -15,6 +15,9 @@ export interface PlatformTierOption {
   underAmountFlatFee?: number;
   /** Optional cap on percentage fee (e.g. Stripe ACH $5 max) */
   feeCap?: number;
+  /** Optional progressive lower rate above a revenue threshold (e.g. eBay 2.35% over $7,500) */
+  overAmountThreshold?: number;
+  overAmountPct?: number;
 }
 
 export interface PlatformAddonToggle {
@@ -23,6 +26,8 @@ export interface PlatformAddonToggle {
   pct: number;
   fixed?: number;
   defaultChecked?: boolean;
+  /** Optional mutually exclusive group id (at most one active per group) */
+  exclusiveGroup?: string;
   description: string;
 }
 
@@ -222,8 +227,8 @@ const PLATFORMS_RAW: Omit<PlatformProfile, 'audit'>[] = [
       { id: 'uk-ca-eu', label: 'Cross-Border / Non-US Standard (6.5% + 4% + $0.30 + $0.20)', platformPct: 0.065, platformFixed: 0.20, processingPct: 0.04, processingFixed: 0.30 },
     ],
     addons: [
-      { id: 'offsite-ads-15', label: 'Offsite Ads Attribution (15% < $10k/yr)', pct: 0.15, description: 'Applied when a sale originates from an Etsy Offsite Ad (mandatory 12% above $10k/yr).' },
-      { id: 'offsite-ads-12', label: 'Offsite Ads Attribution (12% > $10k/yr)', pct: 0.12, description: 'Discounted Offsite Ads fee for shops exceeding $10,000 annual revenue.' },
+      { id: 'offsite-ads-15', label: 'Offsite Ads Attribution (15% < $10k/yr)', pct: 0.15, exclusiveGroup: 'etsy-offsite-ads', description: 'Applied when a sale originates from an Etsy Offsite Ad (mandatory 12% above $10k/yr).' },
+      { id: 'offsite-ads-12', label: 'Offsite Ads Attribution (12% > $10k/yr)', pct: 0.12, exclusiveGroup: 'etsy-offsite-ads', description: 'Discounted Offsite Ads fee for shops exceeding $10,000 annual revenue.' },
     ],
     feeSummaryBullets: [
       'Every Etsy sale triggers a $0.20 listing fee, a 6.5% transaction fee on item + shipping, and 3.0% + $0.25 US payment processing.',
@@ -254,8 +259,8 @@ const PLATFORMS_RAW: Omit<PlatformProfile, 'audit'>[] = [
     defaultShipping: 8,
     supportsCogsAndShipping: true,
     tiers: [
-      { id: 'most-categories', label: 'Most Categories (13.6% + $0.40)', platformPct: 0.136, platformFixed: 0.40 },
-      { id: 'store-discounted', label: 'eBay Store Subscriber Avg (12.7% + $0.40)', platformPct: 0.127, platformFixed: 0.40 },
+      { id: 'most-categories', label: 'Most Categories (13.6% up to $7.5k, 2.35% over + $0.40)', platformPct: 0.136, platformFixed: 0.40, overAmountThreshold: 7500, overAmountPct: 0.0235 },
+      { id: 'store-discounted', label: 'eBay Store Subscriber Avg (12.7% up to $7.5k, 2.35% over + $0.40)', platformPct: 0.127, platformFixed: 0.40, overAmountThreshold: 7500, overAmountPct: 0.0235 },
       { id: 'sneakers-over-150', label: 'Athletic Shoes >= $150 (8% + $0 Order Fee)', platformPct: 0.08, platformFixed: 0 },
       { id: 'under-10-order', label: 'Orders <= $10 (13.6% + $0.30)', platformPct: 0.136, platformFixed: 0.30 },
     ],
@@ -331,7 +336,7 @@ const PLATFORMS_RAW: Omit<PlatformProfile, 'audit'>[] = [
     tiers: [
       { id: 'std-small', label: 'Standard 15% Referral + Small Std FBA ($3.60)', platformPct: 0.15, platformFixed: 3.60 },
       { id: 'std-large', label: 'Standard 15% Referral + Large Std FBA ($5.40)', platformPct: 0.15, platformFixed: 5.40 },
-      { id: 'fbm', label: 'FBM / Self-Fulfilled (15% Referral, $0 FBA)', platformPct: 0.15, platformFixed: 0 },
+      { id: 'fbm', label: 'FBM / Self-Fulfilled (15% Referral, $0.30 Min, $0 FBA)', platformPct: 0.15, platformFixed: 0, platformMin: 0.30 },
       { id: 'electronics-8', label: 'Consumer Electronics 8% + Std FBA ($4.25)', platformPct: 0.08, platformFixed: 4.25 },
     ],
     addons: [
@@ -476,14 +481,14 @@ const PLATFORMS_RAW: Omit<PlatformProfile, 'audit'>[] = [
     defaultShipping: 5,
     supportsCogsAndShipping: true,
     tiers: [
-      { id: 'level-1', label: 'Seller Level 1 (9.0% + 3% Processing)', platformPct: 0.09, processingPct: 0.03 },
-      { id: 'level-2', label: 'Seller Level 2 (8.5% + 3% Processing)', platformPct: 0.085, processingPct: 0.03 },
-      { id: 'level-3', label: 'Seller Level 3 (8.0% + 3% Processing)', platformPct: 0.08, processingPct: 0.03 },
-      { id: 'level-4', label: 'Seller Level 4 (7.5% + 3% Processing)', platformPct: 0.075, processingPct: 0.03 },
-      { id: 'level-5', label: 'Seller Level 5 (7.0% + 3% Processing)', platformPct: 0.07, processingPct: 0.03 },
+      { id: 'level-1', label: 'Seller Level 1 (9.0% + 3% Processing, $5.00 Min)', platformPct: 0.09, processingPct: 0.03, platformMin: 5.0 },
+      { id: 'level-2', label: 'Seller Level 2 (8.5% + 3% Processing, $5.00 Min)', platformPct: 0.085, processingPct: 0.03, platformMin: 5.0 },
+      { id: 'level-3', label: 'Seller Level 3 (8.0% + 3% Processing, $5.00 Min)', platformPct: 0.08, processingPct: 0.03, platformMin: 5.0 },
+      { id: 'level-4', label: 'Seller Level 4 (7.5% + 3% Processing, $5.00 Min)', platformPct: 0.075, processingPct: 0.03, platformMin: 5.0 },
+      { id: 'level-5', label: 'Seller Level 5 (7.0% + 3% Processing, $5.00 Min)', platformPct: 0.07, processingPct: 0.03, platformMin: 5.0 },
     ],
     addons: [
-      { id: 'minimum-fee-floor', label: 'Minimum Seller Fee / Shipping Adjustment ($5.00)', pct: 0, fixed: 5, description: 'Optional allowance if minimum $5.00 seller fee or express shipping adjustments apply.' },
+      { id: 'minimum-fee-floor', label: 'Express / Priority Shipping Surcharge ($5.00)', pct: 0, fixed: 5, description: 'Optional $5.00 allowance for Express Ship or priority fulfillment adjustments (the $5.00 base seller minimum is already enforced automatically).' },
     ],
     feeSummaryBullets: [
       'StockX charges a tiered transaction fee from 9.0% (Level 1) down to 7.0% (Level 5), plus a flat 3.0% payment processing fee (minimum $5.00 seller fee).',
